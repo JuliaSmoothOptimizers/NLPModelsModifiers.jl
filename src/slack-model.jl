@@ -10,15 +10,19 @@ get_slack_ind(jl, ind) = convert(Vector{Int}, filter(x -> !isnothing(x), indexin
 """
     get_relative_indices(model)
 
-Return the relative indices of `jlow`, `jupp` and `jrng` within the set of linear and nonlinear indices.
+Return the lower, upper, and ranged row indices within each linear or nonlinear group.
+Fully unbounded rows follow the ranged rows in each group.
 """
-function get_relative_indices(model)
-  jlow_lin = get_slack_ind(model.meta.jlow, model.meta.lin)
-  jupp_lin = get_slack_ind(model.meta.jupp, model.meta.lin)
-  jrng_lin = get_slack_ind(model.meta.jrng, model.meta.lin)
-  jlow_nln = get_slack_ind(model.meta.jlow, model.meta.nln)
-  jupp_nln = get_slack_ind(model.meta.jupp, model.meta.nln)
-  jrng_nln = get_slack_ind(model.meta.jrng, model.meta.nln)
+get_relative_indices(model) = get_relative_indices(model.meta)
+
+function get_relative_indices(meta::AbstractNLPModelMeta)
+  ranged_or_free = [meta.jrng; meta.jfree]
+  jlow_lin = get_slack_ind(meta.jlow, meta.lin)
+  jupp_lin = get_slack_ind(meta.jupp, meta.lin)
+  jrng_lin = get_slack_ind(ranged_or_free, meta.lin)
+  jlow_nln = get_slack_ind(meta.jlow, meta.nln)
+  jupp_nln = get_slack_ind(meta.jupp, meta.nln)
+  jrng_nln = get_slack_ind(ranged_or_free, meta.nln)
   return jlow_lin, jupp_lin, jrng_lin, jlow_nln, jupp_nln, jrng_nln
 end
 
@@ -59,7 +63,8 @@ The unknowns ``X = (x, s)`` contain the original variables and slack variables
 \end{aligned}
 ```
 
-although no slack variables are introduced for equality constraints.
+although no slack variables are introduced for equality constraints. A row with
+two infinite bounds gets a free slack variable.
 
 The slack variables are implicitly ordered as linear and then nonlinear, and 
  as `[s(low), s(upp), s(rng)]`, where
@@ -120,15 +125,16 @@ function Base.show(io::IO, nls::SlackNLSModel)
   show(io, nls.model.counters)
 end
 
-function slack_meta(meta::AbstractNLPModelMeta{T, S}; name = meta.name * "-slack") where {T, S}
+function slack_meta(
+  meta::AbstractNLPModelMeta{T, S},
+  jslack = get_slack_constraints(meta, get_relative_indices(meta)...);
+  name = meta.name * "-slack",
+) where {T, S}
   ns = meta.ncon - length(meta.jfix)
-  jlow = meta.jlow
-  jupp = meta.jupp
-  jrng = meta.jrng
 
   # Don't introduce slacks for equality constraints!
-  lvar = [meta.lvar; meta.lcon[[jlow; jupp; jrng]]]  # l ≤ x  and  cₗ ≤ s
-  uvar = [meta.uvar; meta.ucon[[jlow; jupp; jrng]]]  # x ≤ u  and  s ≤ cᵤ
+  lvar = [meta.lvar; meta.lcon[jslack]]  # l ≤ x  and  cₗ ≤ s
+  uvar = [meta.uvar; meta.ucon[jslack]]  # x ≤ u  and  s ≤ cᵤ
   lcon = similar(meta.x0, meta.ncon)
   lcon[setdiff(1:(meta.ncon), meta.jfix)] .= zero(T)
   lcon[meta.jfix] = meta.lcon[meta.jfix]
@@ -139,14 +145,6 @@ function slack_meta(meta::AbstractNLPModelMeta{T, S}; name = meta.name * "-slack
   x0 = similar(meta.x0, meta.nvar + ns)
   x0[1:(meta.nvar)] .= meta.x0
   x0[(meta.nvar + 1):end] .= zero(T)
-
-  if (length(x0) != length(lvar)) && any((meta.lcon .== -Inf) .& (meta.ucon .== Inf))
-    throw(
-      error(
-        "NLPModels with constraints of the form -∞ ≤ cᵢ(x) ≤ ∞ are not supported by slack models.",
-      ),
-    )
-  end
 
   return NLPModelMeta{T, S}(
     meta.nvar + ns,
@@ -171,11 +169,11 @@ end
 function SlackModel(model::AbstractNLPModel; name = model.meta.name * "-slack")
   model.meta.ncon == length(model.meta.jfix) && return model
 
-  jlow_lin, jupp_lin, jrng_lin, jlow_nln, jupp_nln, jrng_nln = get_relative_indices(model)
+  indices = get_relative_indices(model)
+  jslack = get_slack_constraints(model.meta, indices...)
+  meta = slack_meta(model.meta, jslack, name = name)
 
-  meta = slack_meta(model.meta, name = name)
-
-  snlp = SlackModel(meta, model, jlow_lin, jupp_lin, jrng_lin, jlow_nln, jupp_nln, jrng_nln)
+  snlp = SlackModel(meta, model, indices..., jslack)
   finalizer(nlp -> finalize(nlp.model), snlp)
 
   return snlp
@@ -188,9 +186,9 @@ function SlackNLSModel(
   ns = model.meta.ncon - length(model.meta.jfix)
   ns == 0 && return model
 
-  jlow_lin, jupp_lin, jrng_lin, jlow_nln, jupp_nln, jrng_nln = get_relative_indices(model)
-
-  meta = slack_meta(model.meta, name = name)
+  indices = get_relative_indices(model)
+  jslack = get_slack_constraints(model.meta, indices...)
+  meta = slack_meta(model.meta, jslack, name = name)
   x0 = similar(model.meta.x0, model.meta.nvar + ns)
   x0[(model.meta.nvar + 1):end] .= zero(T)
   x0[1:(model.meta.nvar)] .= model.meta.x0
@@ -203,8 +201,7 @@ function SlackNLSModel(
     lin = model.nls_meta.lin,
   )
 
-  snls =
-    SlackNLSModel(meta, nls_meta, model, jlow_lin, jupp_lin, jrng_lin, jlow_nln, jupp_nln, jrng_nln)
+  snls = SlackNLSModel(meta, nls_meta, model, indices..., jslack)
   finalizer(nls -> finalize(nls.model), snls)
 
   return snls
