@@ -9,6 +9,7 @@ include("nls/simple-model.jl")
 include("nls/feasibility-form-nls.jl")
 include("nls/feasibility-residual.jl")
 include("nls/slack-model.jl")
+include("free_constraint_slacks.jl")
 
 using CUDA, NLPModelsTest
 
