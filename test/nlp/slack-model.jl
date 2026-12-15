@@ -98,6 +98,29 @@
     @test find_model(SlackModel, nlp) isa SlackModel
     struct FooModel{T, S} <: AbstractNLPModel{T, S} end
     @test find_model(FooModel, nlp) === nothing
+
+    # Test linear and nonlinear API
+    # min x₁² + x₂²
+    # c₁(x) = x₁ + x₂ ∈ [0, 1]   (linear, range)
+    # c₂(x) = x₁ x₂ ≥ 2          (nonlinear, lower bound)
+
+    # ADNLPModel(f, x0, clinrows, clincols, clinvals, c, lcon, ucon)
+    nlp = ADNLPModel(
+      x -> sum(x .^ 2),
+      [1.0, 1.0],
+      [1, 1],
+      [1, 2],
+      [1.0, 1.0],
+      x -> [x[1] * x[2]],
+      [0.0, 2.0],
+      [1.0, Inf],
+    )
+    snlp = SlackModel(nlp)
+
+    x = [1.0, 1.0, 0.0, 0.0]
+    @test Matrix(jac(snlp, x)) == [1.0 1.0 -1.0 0.0; 1.0 1.0 0.0 -1.0]
+    @test snlp.meta.lvar == [-Inf, -Inf, 2.0, 0.0]
+    @test snlp.meta.uvar == [Inf, Inf, Inf, 1.0]
   end
 
   @testset "Show" begin

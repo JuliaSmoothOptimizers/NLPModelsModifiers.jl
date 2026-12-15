@@ -122,13 +122,23 @@ end
 
 function slack_meta(meta::AbstractNLPModelMeta{T, S}; name = meta.name * "-slack") where {T, S}
   ns = meta.ncon - length(meta.jfix)
-  jlow = meta.jlow
-  jupp = meta.jupp
-  jrng = meta.jrng
+
+  # Slacks are ordered as linear then nonlinear, each as [low; upp; rng] (see `SlackModel`).
+  islin = falses(meta.ncon)
+  islin[meta.lin] .= true
+  lin, nln = j -> islin[j], j -> !islin[j]
+  J = [
+    filter(lin, meta.jlow);
+    filter(lin, meta.jupp);
+    filter(lin, meta.jrng);
+    filter(nln, meta.jlow);
+    filter(nln, meta.jupp);
+    filter(nln, meta.jrng)
+  ]
 
   # Don't introduce slacks for equality constraints!
-  lvar = [meta.lvar; meta.lcon[[jlow; jupp; jrng]]]  # l ≤ x  and  cₗ ≤ s
-  uvar = [meta.uvar; meta.ucon[[jlow; jupp; jrng]]]  # x ≤ u  and  s ≤ cᵤ
+  lvar = [meta.lvar; meta.lcon[J]]  # l ≤ x  and  cₗ ≤ s
+  uvar = [meta.uvar; meta.ucon[J]]  # x ≤ u  and  s ≤ cᵤ
   lcon = similar(meta.x0, meta.ncon)
   lcon[setdiff(1:(meta.ncon), meta.jfix)] .= zero(T)
   lcon[meta.jfix] = meta.lcon[meta.jfix]
