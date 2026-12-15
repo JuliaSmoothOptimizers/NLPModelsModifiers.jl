@@ -8,10 +8,12 @@ Return the relative indices of the set of indices `jl` within the set of indices
 get_slack_ind(jl, ind) = convert(Vector{Int}, filter(x -> !isnothing(x), indexin(jl, ind)))
 
 """
-    get_relative_indices(meta)
+    get_relative_indices(model)
 
 Return the relative indices of `jlow`, `jupp` and `jrng` within the set of linear and nonlinear indices.
 """
+get_relative_indices(model) = get_relative_indices(model.meta)
+
 function get_relative_indices(meta)
   jlow_lin = get_slack_ind(meta.jlow, meta.lin)
   jupp_lin = get_slack_ind(meta.jupp, meta.lin)
@@ -21,8 +23,6 @@ function get_relative_indices(meta)
   jrng_nln = get_slack_ind(meta.jrng, meta.nln)
   return jlow_lin, jupp_lin, jrng_lin, jlow_nln, jupp_nln, jrng_nln
 end
-
-get_relative_indices(model) = get_relative_indices(model.meta)
 
 @doc raw"""A model whose only inequality constraints are bounds.
 
