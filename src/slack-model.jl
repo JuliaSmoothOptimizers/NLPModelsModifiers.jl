@@ -12,7 +12,7 @@ get_slack_ind(jl, ind) = convert(Vector{Int}, filter(x -> !isnothing(x), indexin
 
 Return the relative indices of `jlow`, `jupp` and `jrng` within the set of linear and nonlinear indices.
 """
-get_relative_indices(model) = get_relative_indices(model.meta)
+get_relative_indices(model::AbstractNLPModel) = get_relative_indices(model.meta)
 
 function get_relative_indices(meta)
   jlow_lin = get_slack_ind(meta.jlow, meta.lin)
