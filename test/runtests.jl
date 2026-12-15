@@ -1,5 +1,5 @@
 using LinearAlgebra, SparseArrays, Test
-using LinearOperators, NLPModels, NLPModelsModifiers
+using ADNLPModels, LinearOperators, NLPModels, NLPModelsModifiers
 
 include("nlp/simple-model.jl")
 include("nlp/quasi-newton.jl")
