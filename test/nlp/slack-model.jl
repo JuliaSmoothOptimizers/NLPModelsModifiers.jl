@@ -119,8 +119,8 @@
 
     x = [1.0, 1.0, 0.0, 0.0]
     @test Matrix(jac(snlp, x)) == [1.0 1.0 -1.0 0.0; 1.0 1.0 0.0 -1.0]
-    @test snlp.meta.lvar == [-Inf, -Inf, 2.0, 0.0]
-    @test snlp.meta.uvar == [Inf, Inf, Inf, 1.0]
+    @test snlp.meta.lvar == [-Inf, -Inf, 0.0, 2.0]
+    @test snlp.meta.uvar == [Inf, Inf, 1.0, Inf]
   end
 
   @testset "Show" begin
