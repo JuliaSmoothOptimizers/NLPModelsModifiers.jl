@@ -15,15 +15,6 @@ FastClosures = "0.3.0"
 LinearAlgebra = "1.10"
 LinearOperators = "^2.7"
 NLPModels = "0.21.12"
-NLPModelsTest = "0.10.10"
 Printf = "1.10"
 SparseArrays = "1.10"
 julia = "1.10"
-
-[extras]
-CUDA = "052768ef-5323-5732-b1bb-66c8b64840ba"
-NLPModelsTest = "7998695d-6960-4d3a-85c4-e1bceb8cd856"
-Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
-
-[targets]
-test = ["CUDA", "NLPModelsTest", "Test"]
