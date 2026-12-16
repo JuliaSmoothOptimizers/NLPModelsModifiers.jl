@@ -4,6 +4,6 @@ NLPModelsTest = "7998695d-6960-4d3a-85c4-e1bceb8cd856"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [compat]
-CUDA = "6"
+CUDA = "5, 6"
 NLPModelsTest = "0.10.10"
 Test = "1.10"
